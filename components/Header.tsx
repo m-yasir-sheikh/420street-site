@@ -1,34 +1,54 @@
-import Image from "next/image";
 import Link from "next/link";
 
-export default function Header() {
-  return (
-    <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 py-6">
-      <Link href="/" aria-label="420 Street home">
-        <Image
-          src="/logo-white.png"
-          alt="420 Street"
-          width={162}
-          height={80}
-          priority
-          className="h-8 w-auto"
-        />
-      </Link>
+import { localePath, type Lang, type SitePath } from "@/lib/site";
 
-      <nav aria-label="Main" className="flex flex-wrap items-center gap-x-7 gap-y-1.5 text-[15px]">
-        <Link href="/how-it-works" className="text-on-dark-muted transition-colors hover:text-paper">
-          How it works
+const TEXT = {
+  en: {
+    home: "420 Street home",
+    nav: "Main",
+    howItWorks: "How it works",
+    about: "About",
+    getStarted: "Get started",
+    switchLabel: "ภาษาไทย",
+    switchText: "ไทย",
+  },
+  th: {
+    home: "หน้าแรก 420 Street",
+    nav: "เมนูหลัก",
+    howItWorks: "วิธีการทำงาน",
+    about: "เกี่ยวกับเรา",
+    getStarted: "เริ่มต้นใช้งาน",
+    switchLabel: "English",
+    switchText: "EN",
+  },
+};
+
+interface HeaderProps {
+  lang: Lang;
+  /** English path of the current page, used for the language switch. */
+  path: SitePath;
+  current?: "how-it-works" | "about" | "contact";
+}
+
+export default function Header({ lang, path, current }: HeaderProps) {
+  const t = TEXT[lang];
+  const other: Lang = lang === "en" ? "th" : "en";
+  const ariaCurrent = (page: HeaderProps["current"]) => (current === page ? "page" : undefined);
+
+  return (
+    <header className="site-header">
+      <div className="wrap">
+        <Link href={localePath("/", lang)} aria-label={t.home}>
+          <img src="/assets/420street-wordmark-white.png" alt="420 street" />
         </Link>
-        <Link href="/about" className="text-on-dark-muted transition-colors hover:text-paper">
-          About
-        </Link>
-        <Link
-          href="/contact"
-          className="rounded-full bg-paper px-[18px] py-2.5 font-semibold text-ink transition-opacity hover:opacity-90"
-        >
-          Get started
-        </Link>
-      </nav>
-    </div>
+        <nav className="nav" aria-label={t.nav}>
+          <Link href={localePath("/how-it-works", lang)} aria-current={ariaCurrent("how-it-works")}>{t.howItWorks}</Link>
+          <Link href={localePath("/about", lang)} aria-current={ariaCurrent("about")}>{t.about}</Link>
+          {/* Plain <a>: each language has its own root layout, so switching is a full page load anyway. */}
+          <a className="lang" href={localePath(path, other)} hrefLang={other} lang={other} aria-label={t.switchLabel}>{t.switchText}</a>
+          <Link className="nav-cta" href={localePath("/contact", lang)} aria-current={ariaCurrent("contact")}>{t.getStarted}</Link>
+        </nav>
+      </div>
+    </header>
   );
 }

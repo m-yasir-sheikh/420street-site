@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
 
+import { MESSAGE_MAX_LENGTH } from "@/lib/site";
+
 const LOOPS_ENDPOINT = "https://app.loops.so/api/v1/contacts/update";
 const LOOPS_FIND_ENDPOINT = "https://app.loops.so/api/v1/contacts/find";
 
-/**
- * Loops rejects any string value in the request body over 500 characters,
- * so the message is capped below that on both the client and the server.
- */
-const MESSAGE_MAX_LENGTH = 450;
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 200;
+const DETAIL_MAX_LENGTH = 200;
 
-const ROLES = ["Grower", "Importer", "Lender or investor"] as const;
+const ROLES = ["Cultivator", "Importer", "Lender or investor", "Other"] as const;
 type Role = (typeof ROLES)[number];
 
 interface ContactPayload {
@@ -19,12 +17,19 @@ interface ContactPayload {
   name: unknown;
   email: unknown;
   message: unknown;
-  consent: unknown;
   company: unknown;
+  website: unknown;
+  country: unknown;
+  phone: unknown;
+  _gotcha: unknown;
 }
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
+}
+
+function optionalDetail(value: unknown): string {
+  return isNonEmptyString(value) ? value.trim().slice(0, DETAIL_MAX_LENGTH) : "";
 }
 
 function isValidEmail(value: string): boolean {
@@ -61,10 +66,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { role, name, email, message, consent, company } = payload;
+  const { role, name, email, message, _gotcha } = payload;
 
   // Honeypot: real visitors never see this field, so anything in it is a bot.
-  if (isNonEmptyString(company)) {
+  if (isNonEmptyString(_gotcha)) {
     return NextResponse.json({ success: true }, { status: 200 });
   }
 
@@ -84,7 +89,12 @@ export async function POST(request: Request) {
   const cleanEmail = email.trim().toLowerCase().slice(0, EMAIL_MAX_LENGTH);
   const cleanRole = role as Role;
   const cleanMessage = isNonEmptyString(message) ? message.trim().slice(0, MESSAGE_MAX_LENGTH) : "";
-  const hasConsented = consent === true;
+  const details = {
+    company: optionalDetail(payload.company),
+    website: optionalDetail(payload.website),
+    country: optionalDetail(payload.country),
+    phone: optionalDetail(payload.phone),
+  };
 
   // Enquiry details are serialised into the log message itself: the Next.js logger
   // drops extra console arguments, and losing a lead to an outage is not acceptable.
@@ -93,7 +103,7 @@ export async function POST(request: Request) {
     email: cleanEmail,
     role: cleanRole,
     message: cleanMessage,
-    consent: hasConsented,
+    ...details,
   });
 
   const apiKey = process.env.LOOPS_API_KEY;
@@ -116,16 +126,18 @@ export async function POST(request: Request) {
     enquiredAt: new Date().toISOString(),
   };
 
+  for (const [key, value] of Object.entries(details)) {
+    if (value) body[key] = value;
+  }
+
   if (restOfName.length > 0) {
     body.lastName = restOfName.join(" ");
   }
 
-  if (hasConsented) {
-    body.subscribed = true;
-  } else if (!(await contactExists(cleanEmail, apiKey))) {
-    // Loops subscribes every new contact by default, so consent is only honoured by
-    // sending `subscribed: false` explicitly. Existing contacts are left alone rather
-    // than downgraded, in case they opted in through another channel.
+  if (!(await contactExists(cleanEmail, apiKey))) {
+    // The form asks for no marketing consent, and Loops subscribes every new contact by
+    // default, so new contacts are sent `subscribed: false` explicitly. Existing contacts
+    // are left alone rather than downgraded, in case they opted in through another channel.
     body.subscribed = false;
   }
 

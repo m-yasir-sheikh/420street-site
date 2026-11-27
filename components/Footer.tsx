@@ -1,85 +1,81 @@
-import Image from "next/image";
 import Link from "next/link";
 
-const LINKEDIN_URL = "https://www.linkedin.com/in/gen-caird-CA";
-const CONTACT_EMAIL = "gen@420street.com.au";
+import { CONTACT_EMAIL, localePath, type Lang } from "@/lib/site";
 
-export default function Footer() {
+const TEXT = {
+  en: {
+    platform: "Platform",
+    howItWorks: "How it works",
+    whoItsFor: "Who it's for",
+    company: "Company",
+    about: "About",
+    contact: "Contact",
+    privacy: "Privacy",
+    terms: "Terms",
+    contactHeading: "Contact",
+    location: "Western Australia",
+    disclaimer:
+      "Capital and cashflow services launch once the required approvals are in place. Until then, nothing on this site is an offer of finance, or legal or financial advice. Product screens show illustrative data.",
+    trading: "trading as",
+  },
+  th: {
+    platform: "แพลตฟอร์ม",
+    howItWorks: "วิธีการทำงาน",
+    whoItsFor: "เหมาะสำหรับใคร",
+    company: "บริษัท",
+    about: "เกี่ยวกับเรา",
+    contact: "ติดต่อเรา",
+    privacy: "ความเป็นส่วนตัว",
+    terms: "ข้อกำหนดการใช้งาน",
+    contactHeading: "ติดต่อ",
+    location: "รัฐเวสเทิร์นออสเตรเลีย",
+    disclaimer:
+      "บริการด้านเงินทุนและกระแสเงินสดจะเปิดให้บริการเมื่อได้รับการอนุมัติที่จำเป็นครบถ้วนแล้ว จนกว่าจะถึงเวลานั้น ข้อมูลบนเว็บไซต์นี้ไม่ถือเป็นข้อเสนอในการจัดหาเงินทุนหรือคำแนะนำทางกฎหมายหรือทางการเงินแต่อย่างใด หน้าจอของแพลตฟอร์มแสดงข้อมูลตัวอย่างเท่านั้น",
+    trading: "ในชื่อทางการค้า",
+  },
+};
+
+export default function Footer({ lang }: { lang: Lang }) {
+  const t = TEXT[lang];
+
   return (
-    <footer className="bg-ink px-6 text-paper">
-      <div className="mx-auto w-full max-w-6xl py-16">
-        <div className="flex flex-col justify-between gap-12 md:flex-row">
+    <footer className="site-footer">
+      <div className="wrap">
+        <div className="foot-grid">
           <div>
-            <Image
-              src="/logo-white.png"
-              alt="420 Street"
-              width={162}
-              height={80}
-              className="h-8 w-auto"
-            />
-            <p className="mt-4 text-sm text-on-dark-muted">Compliance · Capital · Cashflow</p>
+            <img src="/assets/420street-logo-stacked-white.png" alt="420 street" />
           </div>
-
-          <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
-            <div className="flex flex-col gap-2.5">
-              <p className="text-xs font-semibold tracking-[0.12em] text-on-dark-muted uppercase">
-                Platform
-              </p>
-              <Link href="/how-it-works" className="text-[15px] hover:underline">
-                How it works
-              </Link>
-              <Link href="/#who" className="text-[15px] hover:underline">
-                Who it&rsquo;s for
-              </Link>
+          <div className="foot-links">
+            <div>
+              <h2>{t.platform}</h2>
+              <ul>
+                <li><Link href={localePath("/how-it-works", lang)}>{t.howItWorks}</Link></li>
+                <li><Link href={`${localePath("/", lang)}#who`}>{t.whoItsFor}</Link></li>
+              </ul>
             </div>
-
-            <div className="flex flex-col gap-2.5">
-              <p className="text-xs font-semibold tracking-[0.12em] text-on-dark-muted uppercase">
-                Company
-              </p>
-              <Link href="/about" className="text-[15px] hover:underline">
-                About
-              </Link>
-              <Link href="/contact" className="text-[15px] hover:underline">
-                Contact
-              </Link>
-              <a
-                href={LINKEDIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[15px] hover:underline"
-              >
-                LinkedIn
-              </a>
+            <div>
+              <h2>{t.company}</h2>
+              <ul>
+                <li><Link href={localePath("/about", lang)}>{t.about}</Link></li>
+                <li><Link href={localePath("/contact", lang)}>{t.contact}</Link></li>
+                <li><Link href={localePath("/privacy", lang)}>{t.privacy}</Link></li>
+                <li><Link href={localePath("/terms", lang)}>{t.terms}</Link></li>
+                <li><a href="https://www.linkedin.com/in/gen-caird-CA">LinkedIn</a></li>
+              </ul>
             </div>
-
-            <div className="flex flex-col gap-2.5">
-              <p className="text-xs font-semibold tracking-[0.12em] text-on-dark-muted uppercase">
-                Contact
-              </p>
-              <a href={`mailto:${CONTACT_EMAIL}`} className="text-[15px] hover:underline">
-                {CONTACT_EMAIL}
-              </a>
-              <span className="text-[15px] text-on-dark-muted">Western Australia</span>
+            <div>
+              <h2>{t.contactHeading}</h2>
+              <ul>
+                <li><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
+                <li><a href="https://line.me/ti/p/~420street">LINE: 420street</a></li>
+                <li>{t.location}</li>
+              </ul>
             </div>
           </div>
         </div>
-
-        <div className="mt-14 flex flex-col gap-4 border-t border-ink-line pt-8">
-          <p className="max-w-3xl text-[13px] leading-relaxed text-on-dark-muted">
-            Capital and cashflow launch once the required approvals are in place. Until then,
-            nothing on this site is an offer of finance, or legal or financial advice. Product
-            screens show illustrative data.
-          </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-on-dark-muted">
-            <p>© 2026 420 Street&trade;</p>
-            <Link href="/privacy" className="hover:underline">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:underline">
-              Terms
-            </Link>
-          </div>
+        <div className="legal">
+          <p>{t.disclaimer}</p>
+          <p>&copy; 2026 Caird Capital Pty Ltd {t.trading} 420 Street&trade; &middot; ABN 30 693 472 534</p>
         </div>
       </div>
     </footer>

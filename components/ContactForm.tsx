@@ -1,203 +1,213 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState, type FormEvent } from "react";
 
-const ROLES = ["Grower", "Importer", "Lender or investor"] as const;
-type Role = (typeof ROLES)[number];
+import { CONTACT_EMAIL, MESSAGE_MAX_LENGTH, localePath, type Lang } from "@/lib/site";
 
-const MESSAGE_MAX_LENGTH = 450;
-const CONTACT_EMAIL = "gen@420street.com.au";
+const ROLES = [
+  { value: "Cultivator", en: "Cultivator", th: "ผู้ปลูก" },
+  { value: "Importer", en: "Importer", th: "ผู้นำเข้า" },
+  { value: "Lender or investor", en: "Lender or investor", th: "ผู้ให้สินเชื่อหรือนักลงทุน" },
+  { value: "Other", en: "Other", th: "อื่น ๆ" },
+];
 
-type Status = "idle" | "sending" | "sent" | "error";
+const COUNTRIES = [
+  { value: "Thailand", en: "Thailand", th: "ประเทศไทย" },
+  { value: "Australia", en: "Australia", th: "ออสเตรเลีย" },
+  { value: "Germany", en: "Germany", th: "เยอรมนี" },
+  { value: "United Kingdom", en: "United Kingdom", th: "สหราชอาณาจักร" },
+  { value: "Other", en: "Other", th: "อื่น ๆ" },
+];
 
-export default function ContactForm() {
-  const [role, setRole] = useState<Role>("Grower");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [company, setCompany] = useState("");
-  const [status, setStatus] = useState<Status>("idle");
+const TEXT = {
+  en: {
+    iAm: "I'm a",
+    name: "Name",
+    email: "Email",
+    company: "Company",
+    website: "Company website",
+    websitePlaceholder: "e.g. yourcompany.com",
+    country: "Country",
+    chooseCountry: "Choose a country",
+    phone: "Phone, WhatsApp or LINE",
+    phonePlaceholder: "Number or LINE ID",
+    message: "What do you need?",
+    optional: "(optional)",
+    submit: "Request a call",
+    sending: "Sending…",
+    privacyNote: "We only use your details to reply to you.",
+    privacyLink: "Privacy policy",
+    thanks: "Thanks, we've got your message. We'll be in touch soon.",
+    emailFallback: "Your email app should open with this message ready to send. If it doesn't, copy it and email it to ",
+    copy: "Copy message",
+    copied: "Copied",
+  },
+  th: {
+    iAm: "ฉันเป็น",
+    name: "ชื่อ",
+    email: "อีเมล",
+    company: "บริษัท",
+    website: "เว็บไซต์บริษัท",
+    websitePlaceholder: "เช่น yourcompany.com",
+    country: "ประเทศ",
+    chooseCountry: "เลือกประเทศ",
+    phone: "หมายเลขโทรศัพท์ WhatsApp หรือ LINE",
+    phonePlaceholder: "หมายเลขโทรศัพท์หรือ LINE ID",
+    message: "คุณต้องการอะไร?",
+    optional: "(ไม่บังคับตอบ)",
+    submit: "ขอนัดคุย",
+    sending: "กำลังส่ง…",
+    privacyNote: "เราใช้ข้อมูลของคุณเพื่อตอบกลับเท่านั้น",
+    privacyLink: "นโยบายความเป็นส่วนตัว",
+    thanks: "ขอบคุณ เราได้รับข้อความของคุณแล้ว และจะติดต่อกลับเร็ว ๆ นี้",
+    emailFallback: "แอปอีเมลของคุณควรเปิดขึ้นพร้อมข้อความที่พร้อมส่ง หากแอปไม่เปิดขึ้น ให้คัดลอกข้อความนี้แล้วส่งอีเมลไปที่ ",
+    copy: "คัดลอกข้อความ",
+    copied: "คัดลอกแล้ว",
+  },
+};
 
-  const remaining = MESSAGE_MAX_LENGTH - message.length;
+type Status = { kind: "thanks" } | { kind: "email"; href: string; body: string } | null;
 
-  const reset = () => {
-    setRole("Grower");
-    setName("");
-    setEmail("");
-    setMessage("");
-    setConsent(false);
-    setStatus("idle");
-  };
+function field(data: FormData, name: string): string {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
+}
 
-  const handleSubmit = async (event: React.FormEvent) => {
+/** Builds a pre-written email so a visitor can still reach us if the form service fails. */
+function buildEmail(data: FormData) {
+  const role = field(data, "role");
+  const subject = "420 Street enquiry" + (role ? ` (${role})` : "");
+  const body =
+    `Name: ${field(data, "name")}\n` +
+    `Email: ${field(data, "email")}\n` +
+    `Company: ${field(data, "company") || "-"}\n` +
+    `Website: ${field(data, "website") || "-"}\n` +
+    `Country: ${field(data, "country") || "-"}\n` +
+    `Phone / WhatsApp / LINE: ${field(data, "phone") || "-"}\n` +
+    `I'm a: ${role}\n\n${field(data, "message")}`;
+  const href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { href, body };
+}
+
+export default function ContactForm({ lang }: { lang: Lang }) {
+  const t = TEXT[lang];
+  const copyBox = useRef<HTMLTextAreaElement>(null);
+  const [sending, setSending] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<Status>(null);
+
+  function sendByEmail(data: FormData) {
+    const email = buildEmail(data);
+    const a = document.createElement("a");
+    a.href = email.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setCopied(false);
+    setStatus({ kind: "email", ...email });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setStatus("sending");
+    const form = event.currentTarget;
+    const data = new FormData(form);
 
+    // Spam trap: people never see the hidden "_gotcha" box, bots fill it in.
+    if (field(data, "_gotcha")) {
+      form.reset();
+      setStatus({ kind: "thanks" });
+      return;
+    }
+
+    setSending(true);
     try {
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role, name, email, message, consent, company }),
+        body: JSON.stringify(Object.fromEntries(data)),
       });
-
-      if (!response.ok) {
-        setStatus("error");
-        return;
-      }
-
-      setStatus("sent");
+      if (!response.ok) throw new Error(`Contact API returned ${response.status}`);
+      form.reset();
+      setStatus({ kind: "thanks" });
     } catch {
-      setStatus("error");
+      sendByEmail(data);
+    } finally {
+      setSending(false);
     }
-  };
-
-  if (status === "sent") {
-    return (
-      <div className="rounded-2xl border border-line-soft bg-check-wash p-8">
-        <p className="text-xl font-bold">Thanks, we&rsquo;ve got it.</p>
-        <p className="mt-2 text-[15px] text-muted">We&rsquo;ll be in touch soon.</p>
-        <button
-          type="button"
-          onClick={reset}
-          className="mt-6 rounded-xl border border-ink bg-transparent px-5 py-3 text-[15px] font-semibold text-ink transition-colors hover:bg-ink hover:text-paper"
-        >
-          Send another
-        </button>
-      </div>
-    );
   }
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      {/* Honeypot — hidden from real visitors, catches bots that fill every field. */}
-      <input
-        type="text"
-        name="company"
-        value={company}
-        onChange={(event) => setCompany(event.target.value)}
-        tabIndex={-1}
-        autoComplete="off"
-        aria-hidden="true"
-        className="hidden"
-      />
+  function copyMessage() {
+    const box = copyBox.current;
+    if (!box) return;
+    box.select();
+    const done = () => setCopied(true);
+    const fallback = () => {
+      try {
+        if (document.execCommand("copy")) done();
+      } catch {
+        /* Nothing more we can do; the text is selected for manual copying. */
+      }
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(box.value).then(done, fallback);
+    else fallback();
+  }
 
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-2.5 text-[15px] font-semibold">I&rsquo;m a&hellip;</legend>
-        <div className="flex flex-wrap gap-2">
-          {ROLES.map((option) => {
-            const isSelected = role === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => setRole(option)}
-                className={`min-h-11 rounded-full px-5 py-3 text-[15px] font-semibold transition-colors ${
-                  isSelected
-                    ? "border border-ink bg-ink text-paper"
-                    : "border border-line bg-paper text-ink-soft hover:border-ink"
-                }`}
-              >
-                {option}
-              </button>
-            );
-          })}
+  const optional = <span className="small">{t.optional}</span>;
+
+  return (
+    <form id="contact-form" onSubmit={handleSubmit}>
+      <fieldset>
+        <legend>{t.iAm}</legend>
+        <div className="radios">
+          {ROLES.map((role, i) => (
+            <label key={role.value}>
+              <input type="radio" name="role" value={role.value} defaultChecked={i === 0} /> {role[lang]}
+            </label>
+          ))}
         </div>
       </fieldset>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="c-name" className="text-sm font-semibold">
-            Name
-          </label>
-          <input
-            id="c-name"
-            name="name"
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="min-h-11 rounded-[10px] border border-line bg-paper px-3.5 py-3 text-base text-ink-soft outline-none focus:border-ink"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="c-email" className="text-sm font-semibold">
-            Email
-          </label>
-          <input
-            id="c-email"
-            name="email"
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="min-h-11 rounded-[10px] border border-line bg-paper px-3.5 py-3 text-base text-ink-soft outline-none focus:border-ink"
-          />
-        </div>
+      <div className="field"><label htmlFor="f-name">{t.name}</label><input id="f-name" type="text" name="name" autoComplete="name" required /></div>
+      <div className="field"><label htmlFor="f-email">{t.email}</label><input id="f-email" type="email" name="email" autoComplete="email" required /></div>
+      <div className="field"><label htmlFor="f-company">{t.company} {optional}</label><input id="f-company" type="text" name="company" autoComplete="organization" /></div>
+      <div className="field"><label htmlFor="f-website">{t.website} {optional}</label><input id="f-website" type="text" inputMode="url" name="website" autoComplete="url" placeholder={t.websitePlaceholder} /></div>
+      <div className="field">
+        <label htmlFor="f-country">{t.country} {optional}</label>
+        <select id="f-country" name="country" defaultValue="">
+          <option value="">{t.chooseCountry}</option>
+          {COUNTRIES.map((country) => (
+            <option key={country.value} value={country.value}>{country[lang]}</option>
+          ))}
+        </select>
       </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="c-msg" className="text-sm font-semibold">
-          Tell us a bit about what you need
-        </label>
-        <textarea
-          id="c-msg"
-          name="message"
-          rows={4}
-          maxLength={MESSAGE_MAX_LENGTH}
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          className="resize-y rounded-[10px] border border-line bg-paper px-3.5 py-3 text-base text-ink-soft outline-none focus:border-ink"
-        />
-        <p
-          className={`text-right text-[13px] ${remaining <= 50 ? "text-check" : "text-muted"}`}
-          aria-live="polite"
-        >
-          {remaining} characters left
-        </p>
+      <div className="field"><label htmlFor="f-phone">{t.phone} {optional}</label><input id="f-phone" type="tel" name="phone" autoComplete="tel" placeholder={t.phonePlaceholder} /></div>
+      <div className="field"><label htmlFor="f-msg">{t.message}</label><textarea id="f-msg" name="message" maxLength={MESSAGE_MAX_LENGTH} required></textarea></div>
+      <div className="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" /></label></div>
+      <button className="btn btn-dark" type="submit" disabled={sending}>{sending ? t.sending : t.submit}</button>
+      <p className="small" style={{ marginTop: "14px" }}>{t.privacyNote} <Link className="text-link" href={localePath("/privacy", lang)}>{t.privacyLink}</Link></p>
+      <div id="form-msg" className="form-msg" role="status" hidden={!status}>
+        {status?.kind === "thanks" && t.thanks}
+        {status?.kind === "email" && (
+          <>
+            <p>
+              {t.emailFallback}
+              <a className="text-link" href={status.href}>{CONTACT_EMAIL}</a>.
+            </p>
+            <textarea
+              ref={copyBox}
+              readOnly
+              value={status.body}
+              rows={6}
+              style={{ width: "100%", marginTop: "12px", font: "inherit", fontSize: "14px", padding: "10px", border: "1px solid var(--line)", borderRadius: "6px", background: "transparent" }}
+            />
+            <button type="button" className="btn btn-dark" style={{ marginTop: "12px" }} onClick={copyMessage}>
+              {copied ? t.copied : t.copy}
+            </button>
+          </>
+        )}
       </div>
-
-      <label className="flex cursor-pointer items-start gap-3 text-[15px]">
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-ink"
-        />
-        <span className="text-muted">
-          Keep me updated about 420 Street. You can unsubscribe at any time.
-        </span>
-      </label>
-
-      <button
-        type="submit"
-        disabled={status === "sending"}
-        className="min-h-13 self-start rounded-xl bg-ink px-6 py-4 text-base font-bold text-paper transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
-        {status === "sending" ? "Sending\u2026" : "Send"}
-      </button>
-
-      {status === "error" && (
-        <p role="alert" className="text-[15px] font-semibold text-[#9B1C1C]">
-          Sorry, that didn&rsquo;t send. Please email{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className="underline">
-            {CONTACT_EMAIL}
-          </a>{" "}
-          instead.
-        </p>
-      )}
-
-      <p className="text-[13px] leading-relaxed text-muted">
-        We use your details only to reply to you. See our{" "}
-        <a href="/privacy" className="underline">
-          privacy policy
-        </a>
-        .
-      </p>
     </form>
   );
 }
