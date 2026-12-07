@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 
 import { MESSAGE_MAX_LENGTH } from "@/lib/site";
 
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
 const LOOPS_ENDPOINT = "https://app.loops.so/api/v1/contacts/update";
 const LOOPS_FIND_ENDPOINT = "https://app.loops.so/api/v1/contacts/find";
 
+/** Loops rejects any string value in a request body over 500 characters. */
+const LOOPS_STRING_MAX_LENGTH = 450;
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 200;
 const DETAIL_MAX_LENGTH = 200;
@@ -24,16 +27,78 @@ interface ContactPayload {
   _gotcha: unknown;
 }
 
+interface Enquiry {
+  name: string;
+  email: string;
+  role: Role;
+  message: string;
+  company: string;
+  website: string;
+  country: string;
+  phone: string;
+}
+
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function optionalDetail(value: unknown): string {
-  return isNonEmptyString(value) ? value.trim().slice(0, DETAIL_MAX_LENGTH) : "";
+/** Trims, caps the length and flattens line breaks, so the value is safe in a single-line field. */
+function singleLine(value: unknown, maxLength: number): string {
+  return isNonEmptyString(value) ? value.replace(/[\r\n]+/g, " ").trim().slice(0, maxLength) : "";
 }
 
 function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+async function describeFailure(response: Response): Promise<string> {
+  try {
+    return `${response.status} ${JSON.stringify(await response.json())}`;
+  } catch {
+    return String(response.status);
+  }
+}
+
+/** Emails the enquiry to the company inbox. Throws if it could not be sent. */
+async function sendEmail(enquiry: Enquiry): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.CONTACT_FROM;
+  const to = process.env.CONTACT_TO;
+
+  if (!apiKey || !from || !to) {
+    throw new Error("RESEND_API_KEY, CONTACT_FROM and CONTACT_TO must all be set");
+  }
+
+  // Plain text only, so nothing a visitor types can be rendered as HTML in the inbox.
+  const text = [
+    `Name: ${enquiry.name}`,
+    `Email: ${enquiry.email}`,
+    `I'm a: ${enquiry.role}`,
+    `Company: ${enquiry.company || "-"}`,
+    `Website: ${enquiry.website || "-"}`,
+    `Country: ${enquiry.country || "-"}`,
+    `Phone / WhatsApp / LINE: ${enquiry.phone || "-"}`,
+    "",
+    enquiry.message,
+    "",
+    "Sent from the contact form on 420street.com.au. Reply to this email to answer the enquirer.",
+  ].join("\n");
+
+  const response = await fetch(RESEND_ENDPOINT, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: to.split(",").map((address) => address.trim()),
+      reply_to: enquiry.email,
+      subject: `420 Street enquiry (${enquiry.role}): ${enquiry.name}`,
+      text,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Resend rejected the email: ${await describeFailure(response)}`);
+  }
 }
 
 /**
@@ -43,17 +108,51 @@ function isValidEmail(value: string): boolean {
  */
 async function contactExists(email: string, apiKey: string): Promise<boolean> {
   try {
-    const response = await fetch(
-      `${LOOPS_FIND_ENDPOINT}?email=${encodeURIComponent(email)}`,
-      { headers: { Authorization: `Bearer ${apiKey}` } }
-    );
-
+    const response = await fetch(`${LOOPS_FIND_ENDPOINT}?email=${encodeURIComponent(email)}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
     if (!response.ok) return true;
-
     const found = await response.json();
     return Array.isArray(found) && found.length > 0;
   } catch {
     return true;
+  }
+}
+
+/** Keeps a copy of the enquiry on the contact's Loops record. Throws if it could not be saved. */
+async function saveToLoops(enquiry: Enquiry, apiKey: string): Promise<void> {
+  const [firstName, ...restOfName] = enquiry.name.split(/\s+/);
+
+  const body: Record<string, unknown> = {
+    email: enquiry.email,
+    firstName,
+    source: "420 Street website contact form",
+    role: enquiry.role,
+    message: enquiry.message.slice(0, LOOPS_STRING_MAX_LENGTH),
+    enquiredAt: new Date().toISOString(),
+  };
+
+  if (restOfName.length > 0) body.lastName = restOfName.join(" ");
+
+  for (const key of ["company", "website", "country", "phone"] as const) {
+    if (enquiry[key]) body[key] = enquiry[key];
+  }
+
+  if (!(await contactExists(enquiry.email, apiKey))) {
+    // The form asks for no marketing consent, and Loops subscribes every new contact by
+    // default, so new contacts are sent `subscribed: false` explicitly. Existing contacts
+    // are left alone rather than downgraded, in case they opted in through another channel.
+    body.subscribed = false;
+  }
+
+  const response = await fetch(LOOPS_ENDPOINT, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Loops contact upsert failed: ${await describeFailure(response)}`);
   }
 }
 
@@ -66,111 +165,59 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { role, name, email, message, _gotcha } = payload;
-
   // Honeypot: real visitors never see this field, so anything in it is a bot.
-  if (isNonEmptyString(_gotcha)) {
+  if (isNonEmptyString(payload._gotcha)) {
     return NextResponse.json({ success: true }, { status: 200 });
   }
 
-  if (!isNonEmptyString(name)) {
+  const name = singleLine(payload.name, NAME_MAX_LENGTH);
+  const email = singleLine(payload.email, EMAIL_MAX_LENGTH).toLowerCase();
+  const message = isNonEmptyString(payload.message) ? payload.message.trim().slice(0, MESSAGE_MAX_LENGTH) : "";
+
+  if (!name) {
     return NextResponse.json({ error: "Please enter your name." }, { status: 400 });
   }
 
-  if (!isNonEmptyString(email) || !isValidEmail(email.trim())) {
+  if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
   }
 
-  if (!isNonEmptyString(role) || !ROLES.includes(role as Role)) {
+  if (!ROLES.includes(payload.role as Role)) {
     return NextResponse.json({ error: "Please select who you are." }, { status: 400 });
   }
 
-  const cleanName = name.trim().slice(0, NAME_MAX_LENGTH);
-  const cleanEmail = email.trim().toLowerCase().slice(0, EMAIL_MAX_LENGTH);
-  const cleanRole = role as Role;
-  const cleanMessage = isNonEmptyString(message) ? message.trim().slice(0, MESSAGE_MAX_LENGTH) : "";
-  const details = {
-    company: optionalDetail(payload.company),
-    website: optionalDetail(payload.website),
-    country: optionalDetail(payload.country),
-    phone: optionalDetail(payload.phone),
+  if (!message) {
+    return NextResponse.json({ error: "Please tell us what you need." }, { status: 400 });
+  }
+
+  const enquiry: Enquiry = {
+    name,
+    email,
+    role: payload.role as Role,
+    message,
+    company: singleLine(payload.company, DETAIL_MAX_LENGTH),
+    website: singleLine(payload.website, DETAIL_MAX_LENGTH),
+    country: singleLine(payload.country, DETAIL_MAX_LENGTH),
+    phone: singleLine(payload.phone, DETAIL_MAX_LENGTH),
   };
+
+  const loopsApiKey = process.env.LOOPS_API_KEY;
+  const [emailResult, loopsResult] = await Promise.allSettled([
+    sendEmail(enquiry),
+    loopsApiKey ? saveToLoops(enquiry, loopsApiKey) : Promise.resolve(),
+  ]);
 
   // Enquiry details are serialised into the log message itself: the Next.js logger
   // drops extra console arguments, and losing a lead to an outage is not acceptable.
-  const enquiryForLog = JSON.stringify({
-    name: cleanName,
-    email: cleanEmail,
-    role: cleanRole,
-    message: cleanMessage,
-    ...details,
-  });
-
-  const apiKey = process.env.LOOPS_API_KEY;
-
-  if (!apiKey) {
-    console.error(
-      `[420 Street contact] LOOPS_API_KEY is not set — enquiry was not saved. ${enquiryForLog}`
-    );
-    return NextResponse.json({ error: "The contact form is not configured yet." }, { status: 503 });
+  if (loopsResult.status === "rejected") {
+    console.error(`[420 Street contact] ${String(loopsResult.reason)} — enquiry: ${JSON.stringify(enquiry)}`);
   }
 
-  const [firstName, ...restOfName] = cleanName.split(/\s+/);
-
-  const body: Record<string, unknown> = {
-    email: cleanEmail,
-    firstName,
-    source: "420 Street website contact form",
-    role: cleanRole,
-    message: cleanMessage,
-    enquiredAt: new Date().toISOString(),
-  };
-
-  for (const [key, value] of Object.entries(details)) {
-    if (value) body[key] = value;
-  }
-
-  if (restOfName.length > 0) {
-    body.lastName = restOfName.join(" ");
-  }
-
-  if (!(await contactExists(cleanEmail, apiKey))) {
-    // The form asks for no marketing consent, and Loops subscribes every new contact by
-    // default, so new contacts are sent `subscribed: false` explicitly. Existing contacts
-    // are left alone rather than downgraded, in case they opted in through another channel.
-    body.subscribed = false;
-  }
-
-  let response: Response;
-
-  try {
-    response = await fetch(LOOPS_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-  } catch (error) {
-    console.error(
-      `[420 Street contact] Could not reach Loops: ${String(error)} — enquiry: ${enquiryForLog}`
-    );
-    return NextResponse.json({ error: "We could not save your message." }, { status: 502 });
-  }
-
-  if (!response.ok) {
-    let detail = "";
-    try {
-      detail = JSON.stringify(await response.json());
-    } catch {
-      /* Loops returns an empty body on some errors. */
-    }
-
-    console.error(
-      `[420 Street contact] Loops contact upsert failed (${response.status}): ${detail} — enquiry: ${enquiryForLog}`
-    );
-    return NextResponse.json({ error: "We could not save your message." }, { status: 502 });
+  // The email is what reaches the team, so only its failure fails the request. The form
+  // then falls back to opening the visitor's own email app.
+  if (emailResult.status === "rejected") {
+    console.error(`[420 Street contact] ${String(emailResult.reason)} — enquiry: ${JSON.stringify(enquiry)}`);
+    return NextResponse.json({ error: "We could not send your message." }, { status: 502 });
   }
 
   return NextResponse.json({ success: true }, { status: 200 });

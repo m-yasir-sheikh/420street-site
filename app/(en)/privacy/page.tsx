@@ -43,7 +43,7 @@ export default function PrivacyPage() {
               <p>You can ask us at any time to see the information we hold about you, correct it or delete it. Email <a className="text-link" href="mailto:gen@420street.com.au">gen@420street.com.au</a> and we'll reply within 30 days.</p>
               <p>If you're in Thailand, you also have rights under the Personal Data Protection Act B.E. 2562 (PDPA), including to withdraw consent, object to how we use your data, and complain to the Personal Data Protection Committee. If you're in Australia, you can complain to the Office of the Australian Information Commissioner if you're not satisfied with our response.</p>
               <h2>The 420 Street platform</h2>
-              <p>This policy covers this website only. If you join our pilot, the information you put on the platform is covered by the separate terms you'll agree to when you join.</p>
+              <p>This policy covers this website only. If you use the platform, the information you put on the platform is covered by the separate terms you'll agree to when you join.</p>
             </div>
           </div>
         </section>

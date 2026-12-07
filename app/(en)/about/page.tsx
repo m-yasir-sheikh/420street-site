@@ -59,12 +59,12 @@ export default function AboutPage() {
             </div>
             <div className="prose">
               <ul className="facts">
-                <li><span>Compliance records</span><span>Onboarding now</span></li>
-                <li><span>Platform, with repeat checks automated</span><span>In build</span></li>
-                <li><span>Capital, released in stages</span><span>Next</span></li>
-                <li><span>Cashflow on accepted invoices</span><span>In development</span></li>
+                <li><span>Compliance records</span><span>Live</span></li>
+                <li><span>Cash planning</span><span>Live</span></li>
+                <li><span>Capital, released in stages</span><span>Opening next</span></li>
+                <li><span>Early payment on accepted invoices</span><span>Opening next</span></li>
               </ul>
-              <p className="note">We'll launch capital and cashflow once the required approvals are in place, so you can rely on them from day one.</p>
+              <p className="note">Capital and early payment open once the required approvals are in place, so you can rely on them from day one.</p>
             </div>
           </div>
         </section>

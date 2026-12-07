@@ -15,7 +15,7 @@ const TEXT = {
     contactHeading: "Contact",
     location: "Western Australia",
     disclaimer:
-      "Capital and cashflow services launch once the required approvals are in place. Until then, nothing on this site is an offer of finance, or legal or financial advice. Product screens show illustrative data.",
+      "Capital and early-payment services launch once the required approvals are in place. Until then, nothing on this site is an offer of finance, or legal or financial advice. Product screens show illustrative data.",
     trading: "trading as",
   },
   th: {
@@ -30,7 +30,7 @@ const TEXT = {
     contactHeading: "ติดต่อ",
     location: "รัฐเวสเทิร์นออสเตรเลีย",
     disclaimer:
-      "บริการด้านเงินทุนและกระแสเงินสดจะเปิดให้บริการเมื่อได้รับการอนุมัติที่จำเป็นครบถ้วนแล้ว จนกว่าจะถึงเวลานั้น ข้อมูลบนเว็บไซต์นี้ไม่ถือเป็นข้อเสนอในการจัดหาเงินทุนหรือคำแนะนำทางกฎหมายหรือทางการเงินแต่อย่างใด หน้าจอของแพลตฟอร์มแสดงข้อมูลตัวอย่างเท่านั้น",
+      "บริการด้านเงินทุนและการรับเงินก่อนกำหนดจะเปิดให้บริการเมื่อได้รับการอนุมัติที่จำเป็นครบถ้วนแล้ว จนกว่าจะถึงเวลานั้น ข้อมูลบนเว็บไซต์นี้ไม่ถือเป็นข้อเสนอในการจัดหาเงินทุนหรือคำแนะนำทางกฎหมายหรือทางการเงินแต่อย่างใด หน้าจอของแพลตฟอร์มแสดงข้อมูลตัวอย่างเท่านั้น",
     trading: "ในชื่อทางการค้า",
   },
 };

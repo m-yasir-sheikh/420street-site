@@ -16,14 +16,14 @@ export default function HowItWorksPage() {
           <div className="wrap">
             <p className="label">How it works</p>
             <h1>Compliance first. Capital and cashflow are built on top of it.</h1>
-            <p className="lede">Compliance records come first, starting with our Thai pilot. Funding and early payment are in development and will use the same record once the approvals are in place.</p>
+            <p className="lede">Compliance records and cash planning are live in Thailand. Capital and early payment come next, on the same record, once the required approvals are in place.</p>
           </div>
         </section>
 
         <section className="section">
           <div className="wrap split">
             <div>
-              <p className="label">Step 1 · In pilot</p>
+              <p className="label">Step 1 · Live</p>
               <h2>Compliance, built backwards from the buyer's sign-off.</h2>
             </div>
             <div className="prose">
@@ -43,7 +43,7 @@ export default function HowItWorksPage() {
         <section className="section" style={{ paddingTop: "0" }}>
           <div className="wrap split">
             <div>
-              <p className="label">Step 2 · In development</p>
+              <p className="label">Step 2 · Opening next</p>
               <h2>Funding that follows your proof.</h2>
             </div>
             <div className="prose">
@@ -57,7 +57,7 @@ export default function HowItWorksPage() {
         <section className="section" style={{ paddingTop: "0" }}>
           <div className="wrap split">
             <div>
-              <p className="label">Step 3 · In development</p>
+              <p className="label">Step 3 · Opening next</p>
               <h2>Paid on acceptance, not on payment terms.</h2>
             </div>
             <div className="prose">
@@ -103,7 +103,7 @@ export default function HowItWorksPage() {
               </details>
               <details>
                 <summary>Do you provide finance?</summary>
-                <p>Not yet. Capital and cashflow are in development, and we'll launch them once the required approvals are in place. You can register your interest now.</p>
+                <p>Capital and early payment open once the required approvals are in place. Cash planning is live now, and you can register your interest in capital today.</p>
               </details>
               <details>
                 <summary>What does it cost?</summary>

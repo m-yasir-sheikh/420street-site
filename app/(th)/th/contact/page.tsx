@@ -22,7 +22,7 @@ export default function ContactPage() {
 
         <section className="section">
           <div className="wrap form-grid">
-            {/* The form sends to FORM_ENDPOINT in assets/site.js. Field names are what arrive in the email. */}
+            {/* The form sends to FORM_ENDPOINT in public/assets/site.js. Field names are what arrive in the email. */}
             <ContactForm lang="th" />
             <div className="aside">
               <h2>ขั้นตอนถัดไป</h2>

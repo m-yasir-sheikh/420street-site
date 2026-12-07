@@ -4,10 +4,13 @@
 			"path": "."
 		},
 		{
-			"path": "../420street-website"
+			"path": "../420street-website-updated"
 		},
 		{
-			"path": "../420street-website-updated"
+			"path": "../420street-website-updated-v2"
+		},
+		{
+			"path": "../420street-website-updated-v3"
 		}
 	],
 	"settings": {}

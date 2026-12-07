@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         languages: {
           en: `${SITE_URL}${localePath(path, "en")}`,
           th: `${SITE_URL}${localePath(path, "th")}`,
+          "x-default": `${SITE_URL}${localePath(path, "en")}`,
         },
       },
     }))

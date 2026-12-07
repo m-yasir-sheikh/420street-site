@@ -32,7 +32,7 @@ export default function HeroFilm({ lang }: { lang: Lang }) {
   }
 
   return (
-    <div className="hero-figure">
+    <div className="hero-film">
       <video ref={ref} id="film-video" autoPlay muted loop playsInline preload="auto" poster="/assets/promo-poster.jpg">
         <source src="/assets/420street-promo-mobile.mp4" type="video/mp4" media="(max-width: 700px)" />
         <source src="/assets/420street-promo.mp4" type="video/mp4" />
